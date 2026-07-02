@@ -2,8 +2,11 @@ from __future__ import annotations
 
 from captcha.helpers import captcha_image_url
 from captcha.models import CaptchaStore
+from django.conf import settings
 from django.core.cache import cache
-from django.db.models import Prefetch
+from django.db.models import Prefetch, Q
+from django_ratelimit.decorators import ratelimit
+from django.utils.decorators import method_decorator
 from rest_framework import generics, status
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
@@ -11,6 +14,7 @@ from rest_framework.views import APIView
 
 from .models import Attachment, Comment
 from .sanitizer import sanitize, validate_xhtml
+from .search import search as es_search
 from .serializers import CommentCreateSerializer, CommentSerializer
 
 CACHE_KEY_TOP = "comments:top:v1:{ordering}:{page}"
@@ -54,6 +58,7 @@ class CommentListCreateView(generics.ListCreateAPIView):
         cache.set(cache_key, response.data, CACHE_TTL)
         return response
 
+    @method_decorator(ratelimit(key="ip", rate=settings.RATE_LIMIT_POST_COMMENT, method="POST", block=True))
     def create(self, request, *args, **kwargs):
         serializer = CommentCreateSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
@@ -95,3 +100,23 @@ class PreviewView(APIView):
         text = request.data.get("text", "")
         errors = validate_xhtml(text)
         return Response({"html": sanitize(text), "errors": errors})
+
+
+class CommentSearchView(APIView):
+    """Elasticsearch-backed search. Falls back to Postgres ILIKE if ES is down."""
+
+    def get(self, request):
+        q = request.query_params.get("q", "").strip()
+        if not q:
+            return Response({"results": []})
+        hits = es_search(q)
+        if hits:
+            return Response({"results": hits, "source": "elasticsearch"})
+        rows = list(
+            Comment.objects.filter(
+                Q(text__icontains=q) | Q(author__user_name__icontains=q)
+            )
+            .select_related("author")[:25]
+            .values("id", "text_safe", "author__user_name", "author__email", "created_at")
+        )
+        return Response({"results": rows, "source": "database"})

@@ -15,6 +15,7 @@ ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=["*"])
 
 INSTALLED_APPS = [
     "daphne",
+    "django_prometheus",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -31,6 +32,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    "django_prometheus.middleware.PrometheusBeforeMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -39,6 +41,8 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "comments.middleware.IdempotencyMiddleware",
+    "django_prometheus.middleware.PrometheusAfterMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -66,6 +70,10 @@ DATABASES = {
         conn_max_age=600,
     )
 }
+_replica = env.str("DATABASE_URL_REPLICA", default="")
+if _replica:
+    DATABASES["replica"] = dj_database_url.parse(_replica, conn_max_age=600)
+    DATABASE_ROUTERS = ["comments.routers.PrimaryReplicaRouter"]
 
 CHANNELS_REDIS_URL = env.str("CHANNELS_REDIS_URL", default="redis://localhost:6379/2")
 CHANNEL_LAYERS = {
@@ -83,9 +91,16 @@ CACHES = {
     }
 }
 
-CELERY_BROKER_URL = env.str("CELERY_BROKER_URL", default="redis://localhost:6379/1")
-CELERY_RESULT_BACKEND = env.str("CELERY_BROKER_URL", default="redis://localhost:6379/1")
+CELERY_BROKER_URL = env.str("CELERY_BROKER_URL", default="amqp://guest:guest@localhost:5672//")
+CELERY_RESULT_BACKEND = env.str("CELERY_RESULT_BACKEND", default="redis://localhost:6379/1")
 CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_EAGER", default=False)
+CELERY_TASK_ROUTES = {
+    "comments.tasks.send_notification_email": {"queue": "notifications"},
+    "comments.tasks.resize_and_store_image": {"queue": "images"},
+    "comments.tasks.index_comment_to_es": {"queue": "search"},
+}
+CELERY_TASK_ACKS_LATE = True
+CELERY_WORKER_PREFETCH_MULTIPLIER = 4
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
@@ -130,3 +145,22 @@ EMAIL_BACKEND = env.str("EMAIL_BACKEND", default="django.core.mail.backends.cons
 CAPTCHA_IMAGE_SIZE = (120, 40)
 CAPTCHA_LENGTH = 5
 CAPTCHA_FONT_SIZE = 28
+
+ELASTICSEARCH_URL = env.str("ELASTICSEARCH_URL", default="http://localhost:9200")
+ELASTICSEARCH_INDEX = env.str("ELASTICSEARCH_INDEX", default="comments-v1")
+
+IDEMPOTENCY_TTL_SECONDS = env.int("IDEMPOTENCY_TTL_SECONDS", default=86400)
+RATE_LIMIT_POST_COMMENT = env.str("RATE_LIMIT_POST_COMMENT", default="10/m")
+
+USE_S3 = env.bool("USE_S3", default=False)
+if USE_S3:
+    AWS_STORAGE_BUCKET_NAME = env.str("AWS_STORAGE_BUCKET_NAME")
+    AWS_S3_REGION_NAME = env.str("AWS_S3_REGION_NAME", default="eu-central-1")
+    AWS_ACCESS_KEY_ID = env.str("AWS_ACCESS_KEY_ID")
+    AWS_SECRET_ACCESS_KEY = env.str("AWS_SECRET_ACCESS_KEY")
+    AWS_S3_CUSTOM_DOMAIN = env.str("AWS_S3_CUSTOM_DOMAIN", default="")
+    AWS_QUERYSTRING_AUTH = False
+    STORAGES = {
+        "default": {"BACKEND": "storages.backends.s3.S3Storage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    }

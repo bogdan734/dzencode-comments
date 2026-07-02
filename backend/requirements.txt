@@ -4,7 +4,8 @@ djangorestframework-simplejwt==5.3.1
 channels==4.1.0
 channels-redis==4.2.1
 daphne==4.1.2
-celery==5.4.0
+celery[amqp]==5.4.0
+kombu==5.4.2
 redis==5.2.1
 psycopg[binary]==3.2.3
 dj-database-url==2.3.0
@@ -12,8 +13,14 @@ django-environ==0.11.2
 django-cors-headers==4.6.0
 django-simple-captcha==0.6.1
 django-filter==24.3
+django-ratelimit==4.1.0
+django-storages[boto3]==1.14.4
+django-prometheus==2.3.1
+strawberry-graphql-django==0.52.0
+elasticsearch==8.15.1
 Pillow==11.0.0
 bleach==6.2.0
 gunicorn==23.0.0
 pytest==8.3.4
 pytest-django==4.9.0
+locust==2.32.4

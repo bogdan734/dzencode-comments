@@ -44,6 +44,26 @@ Cascading-comments SPA with image/text attachments, CAPTCHA, real-time updates v
 - **Events**: Django signals broadcast new comments to WS group
 - **JWT**: SimpleJWT (optional login — anonymous still allowed)
 
+### Middle extras
+- **GraphQL** (Strawberry) at `/graphql/` — Query.topComments (cursor-paginated),
+  Query.searchComments, Mutation.createComment
+- **Message broker**: RabbitMQ (AMQP) for Celery — 3 queues (`images`,
+  `notifications`, `search`)
+- **NoSQL**: Elasticsearch — comments indexed asynchronously,
+  `/api/search/?q=` with DB fallback
+- **Cloud**: Hetzner + AWS deployment blueprints in `deploy/`
+
+### Middle+ extras
+- **Scale architecture** for 1M comments + 100k users / 24h — see `docs/ARCHITECTURE.md`
+- **Read replica** router (`DATABASE_URL_REPLICA` → `PrimaryReplicaRouter`)
+- **Partitioning** template at `db/partitioning.sql` (monthly by `created_at`)
+- **S3 attachments** + CDN via `USE_S3=1`
+- **Idempotency-Key** middleware (Redis-backed, 24 h TTL)
+- **Rate limiting** on POST (django-ratelimit)
+- **Prometheus** `/metrics` for observability
+- **Load test**: `loadtest/locustfile.py` — mixed 85/10/4/1 read/reply/preview/write
+  profile hitting the ТЗ target
+
 ## Quick start
 
 ```bash

@@ -6,7 +6,7 @@ from django.dispatch import receiver
 
 from .models import Comment
 from .serializers import CommentSerializer
-from .tasks import send_notification_email
+from .tasks import index_comment_to_es, send_notification_email
 
 
 @receiver(post_save, sender=Comment)
@@ -30,3 +30,6 @@ def broadcast_new_comment(sender, instance: Comment, created: bool, **kwargs):
     # Fire async email notification on reply
     if instance.parent_id is not None:
         send_notification_email.delay(instance.parent_id, instance.id)
+
+    # Async index into Elasticsearch for /api/search/
+    index_comment_to_es.delay(instance.id)
