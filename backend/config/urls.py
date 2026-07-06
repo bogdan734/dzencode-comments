@@ -8,13 +8,18 @@ from strawberry.django.views import GraphQLView
 
 from comments.graphql import schema as gql_schema
 
+
+class GraphQLIDEView(GraphQLView):
+    graphql_ide = "graphiql"
+
+
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/", include("comments.urls")),
     path("api/auth/token/", TokenObtainPairView.as_view(), name="token_obtain_pair"),
     path("api/auth/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
     path("captcha/", include("captcha.urls")),
-    path("graphql/", csrf_exempt(GraphQLView.as_view(schema=gql_schema.schema, graphiql=True))),
+    path("graphql/", csrf_exempt(GraphQLIDEView.as_view(schema=gql_schema.schema))),
     path("", include("django_prometheus.urls")),
 ]
 
