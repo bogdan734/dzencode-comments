@@ -69,10 +69,17 @@ Cascading-comments SPA with image/text attachments, CAPTCHA, real-time updates v
 ```bash
 cp .env.example .env
 docker compose up --build
-# Frontend → http://localhost:8080
-# API      → http://localhost:8000/api/
-# Admin    → http://localhost:8000/admin/
+# Frontend  → http://localhost:8080
+# API       → http://localhost:8000/api/
+# GraphQL   → http://localhost:8000/graphql/
+# Admin     → http://localhost:8000/admin/
+# Metrics   → http://localhost:8000/metrics
+# RabbitMQ  → http://localhost:15672  (comments/comments)
+# ES        → http://localhost:9200/_cat/indices?v
 ```
+
+Full step-by-step launch guide → **[RUNBOOK.md](RUNBOOK.md)**.
+Architecture rationale (1M / 100k target) → **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**.
 
 ## Layout
 
